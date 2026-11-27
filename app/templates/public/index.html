@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card center">
+  <h1>Estacionamiento digital</h1>
+  <p class="muted">Registra tu ingreso y paga tu salida desde el celular con tu patente.</p>
+  <div class="pay-options">
+    <a class="btn" href="{{ url_for('public.checkin') }}">Registrar ingreso</a>
+    <a class="btn secondary" href="{{ url_for('public.checkout') }}">Pagar y salir</a>
+  </div>
+</div>
+<p class="center small muted" style="text-align:center"><a href="{{ url_for('admin.dashboard') }}">Panel de operación</a></p>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Resumen de cobro · {{ stay.plate }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="text-align:center"><span class="plate-badge">{{ stay.plate }}</span></div>
+  <dl class="kv">
+    <dt>Hora de ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
+    <dt>Hora de salida</dt><dd>{{ stay.checkout_at|local_dt }}</dd>
+    <dt>Minutos totales</dt><dd>{{ stay.minutes }} min</dd>
+    <dt>Tarifa</dt><dd>{{ stay.rate_per_minute|clp }} / min</dd>
+    <dt>Cálculo</dt><dd class="muted">{{ stay.minutes }} × {{ stay.rate_per_minute|clp }}</dd>
+  </dl>
+  <div class="total">
+    <span>Total a pagar</span>
+    <span class="amount">{{ stay.amount|clp }}</span>
+  </div>
+  <p class="small muted" style="margin-top:.5rem">Fracciones de minuto se cobran como minuto completo (mínimo 1 minuto). El monto se mantiene por 15 minutos.</p>
+</div>
+
+<h2>Elige cómo pagar</h2>
+<div class="pay-options">
+  {% for p in providers %}
+  <form method="post" action="{{ url_for('payments.start', provider_name=p.name, token=stay.public_token) }}" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="pay-option" type="submit">
+      <span><strong>{{ p.label }}</strong><small>{{ p.description }}</small></span>
+      <span aria-hidden="true">›</span>
+    </button>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

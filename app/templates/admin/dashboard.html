@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Panel · Estacionamiento{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block nav %}
+  <a href="{{ url_for('admin.qr_print') }}">Imprimir QR</a>
+  <form method="post" action="{{ url_for('admin.logout') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn sm secondary" type="submit">Salir</button>
+  </form>
+{% endblock %}
+{% block content %}
+<div class="stats">
+  <div class="stat"><div class="label">Vehículos dentro</div><div class="value" id="stat-active">{{ active.count }}</div></div>
+  <div class="stat"><div class="label">Acumulado en curso</div><div class="value" id="stat-accrued">{{ active.accrued_fmt }}</div></div>
+  <div class="stat"><div class="label">Recaudado hoy</div><div class="value">{{ revenue|clp }}</div></div>
+  <div class="stat"><div class="label">Cerradas hoy</div><div class="value">{{ closed|length }}</div></div>
+</div>
+
+{% if pending_transfers %}
+<div class="card">
+  <h2>Transferencias por verificar</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Patente</th><th class="num">Monto</th><th>Iniciada</th><th></th></tr></thead>
+    <tbody>
+    {% for p in pending_transfers %}
+      <tr>
+        <td><span class="plate-badge sm">{{ p.stay.plate }}</span></td>
+        <td class="num">{{ p.amount|clp }}</td>
+        <td>{{ p.created_at|local_time }}</td>
+        <td>
+          <form method="post" action="{{ url_for('admin.approve_payment', payment_id=p.id) }}" class="inline-form"
+                onsubmit="return confirm('¿Confirmar transferencia de {{ p.stay.plate }}?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn sm success" type="submit">Confirmar</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem">
+        <h2>Estadías activas</h2>
+        <span class="small muted">Actualizado <span id="updated-at">{{ active.updated_at }}</span></span>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Patente</th><th>RUT</th><th>Ingreso</th><th class="num">Min</th><th class="num">Monto</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="active-body"
+               data-endpoint="{{ url_for('admin.api_active') }}"
+               data-close-url="{{ url_for('admin.close_stay', stay_id=0) }}">
+        {% for s in active.stays %}
+          <tr>
+            <td><span class="plate-badge sm">{{ s.plate }}</span> <span class="muted small">{{ s.vehicle_type }}</span></td>
+            <td class="mono small">{{ s.rut }}</td>
+            <td>{{ s.checkin }}</td>
+            <td class="num">{{ s.minutes }}</td>
+            <td class="num"><strong>{{ s.amount_fmt }}</strong></td>
+            <td><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
+            <td>
+              <form method="post" action="{{ url_for('admin.close_stay', stay_id=s.id) }}" class="inline-form"
+                    onsubmit="return confirm('¿Cobrar en caja {{ s.plate }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="paid">
+                <button class="btn sm success" type="submit">Cobrar</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.close_stay', stay_id=s.id) }}" class="inline-form"
+                    onsubmit="return confirm('¿Anular estadía {{ s.plate }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
+                <button class="btn sm secondary" type="submit">Anular</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="empty">No hay vehículos estacionados.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h2>Historial de hoy</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Patente</th><th>Ingreso</th><th>Salida</th><th class="num">Min</th><th class="num">Monto</th><th>Pago</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for s in closed %}
+          {% set pay = s.approved_payment %}
+          <tr>
+            <td><span class="plate-badge sm">{{ s.plate }}</span></td>
+            <td>{{ s.checkin_at|local_time }}</td>
+            <td>{{ s.checkout_at|local_time }}</td>
+            <td class="num">{{ s.minutes or '—' }}</td>
+            <td class="num">{{ s.amount|clp if s.status == 'PAID' else '—' }}</td>
+            <td class="small">{{ pay.provider if pay else '—' }}</td>
+            <td><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="empty">Aún no hay estadías cerradas hoy.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div>
+    {% for key, q in qr.items() %}
+    <div class="card qr-card">
+      <h2>QR {{ q.title }}</h2>
+      <img src="{{ q.img }}" alt="Código QR {{ q.title }}">
+      <p class="url">{{ q.url }}</p>
+      <div class="btn-row">
+        <a class="btn sm secondary" href="{{ url_for('admin.qr_image', target=key, fmt='png', download=1) }}">PNG</a>
+        <a class="btn sm secondary" href="{{ url_for('admin.qr_image', target=key, fmt='svg', download=1) }}">SVG</a>
+      </div>
+    </div>
+    {% endfor %}
+    <a class="btn" href="{{ url_for('admin.qr_print') }}">Imprimir carteles QR</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>{% endblock %}

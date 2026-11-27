@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Entorno y datos locales
+.env
+*.db
+*.sqlite3
+instance/
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

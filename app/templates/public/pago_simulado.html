@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Pago simulado · {{ provider.label }}{% endblock %}
+{% block content %}
+<div class="alert warn">Modo simulación: no se realiza ningún cargo real.</div>
+<div class="card center">
+  <p class="muted">Pasarela</p>
+  <h1>{{ provider.label }}</h1>
+  <span class="plate-badge">{{ stay.plate }}</span>
+  <div class="total">
+    <span>Monto</span>
+    <span class="amount">{{ payment.amount|clp }}</span>
+  </div>
+</div>
+<form method="post" data-once class="btn-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn secondary" type="submit" name="action" value="reject">Rechazar</button>
+  <button class="btn success" type="submit" name="action" value="approve">Aprobar pago</button>
+</form>
+{% endblock %}

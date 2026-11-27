@@ -1,0 +1,12 @@
+Flask>=3.0,<4
+Flask-SQLAlchemy>=3.1,<4
+SQLAlchemy>=2.0,<3
+Flask-WTF>=1.2,<2
+python-dotenv>=1.0,<2
+gunicorn>=22.0,<24
+segno>=1.6,<2
+tzdata>=2024.1
+
+# Drivers de base de datos para producción (se elige con DATABASE_URL)
+psycopg[binary]>=3.1,<4   # postgresql+psycopg://
+pymssql>=2.3,<3           # mssql+pymssql://
