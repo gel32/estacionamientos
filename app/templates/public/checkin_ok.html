@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Comprobante de ingreso{% endblock %}
+{% block content %}
+<div class="card center">
+  <div class="status-icon ok">✓</div>
+  <h1>Ingreso registrado</h1>
+  <p class="muted">Comprobante digital de ingreso</p>
+  <span class="plate-badge">{{ stay.plate }}</span>
+  <dl class="kv" style="text-align:left">
+    <dt>Hora de ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
+    <dt>RUT</dt><dd>{{ stay.owner_rut|mask_rut }}</dd>
+    <dt>Vehículo</dt><dd>{{ stay.vehicle_type|capitalize }}</dd>
+    <dt>Tarifa</dt><dd>{{ stay.rate_per_minute|clp }} / minuto</dd>
+    <dt>Estado</dt><dd><span class="tag {{ stay.status }}">{{ stay.status_label }}</span></dd>
+  </dl>
+</div>
+<div class="alert info">
+  <strong>Al salir:</strong> escanea el código QR de <strong>SALIDA</strong> ubicado en la caseta,
+  ingresa tu patente y paga desde tu celular.
+</div>
+<a class="btn secondary" href="{{ url_for('public.checkout') }}">Ya me voy: pagar salida</a>
+<p class="small muted" style="text-align:center;margin-top:1rem">Guarda esta página o toma una captura como respaldo.</p>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Salida y pago · Estacionamiento{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Pagar y salir</h1>
+  <p class="muted">Ingresa tu patente para calcular el monto de tu estadía.</p>
+  <form method="post" data-once novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="plate">Placa patente</label>
+      <input class="input plate" id="plate" name="plate" value="{{ plate }}" data-plate
+             placeholder="ABCD12" maxlength="10" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" required autofocus>
+      <span class="hint" id="plate-msg" style="color:var(--danger)" hidden>Formato de patente no válido.</span>
+    </div>
+    <button class="btn" type="submit">Calcular monto</button>
+  </form>
+</div>
+{% endblock %}

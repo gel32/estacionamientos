@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Ingreso · Estacionamiento{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Registrar ingreso</h1>
+  <p class="muted">La hora de llegada se registra automáticamente.</p>
+  <form method="post" data-once novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="plate">Placa patente</label>
+      <input class="input plate" id="plate" name="plate" value="{{ form.plate }}" data-plate
+             placeholder="ABCD12" maxlength="10" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" required autofocus>
+      <span class="hint">Auto: ABCD12 o AB1234 · Moto: ABC12, ABC012 o AB123</span>
+      <span class="hint" id="plate-msg" style="color:var(--danger)" hidden>Formato de patente no válido.</span>
+    </div>
+    <div class="field">
+      <label for="rut">RUT del dueño</label>
+      <input class="input" id="rut" name="rut" value="{{ form.rut }}" data-rut
+             placeholder="12.345.678-K" maxlength="12" autocomplete="off" inputmode="text" required>
+      <span class="hint" id="rut-msg" style="color:var(--danger)" hidden>RUT inválido (revise el dígito verificador).</span>
+    </div>
+    <button class="btn" type="submit">Registrar ingreso</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Transferencia · {{ stay.plate }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Transferencia electrónica</h1>
+  <p class="muted">Transfiere exactamente el monto indicado a la siguiente cuenta:</p>
+  <dl class="kv">
+    {% for label, value in bank.items() %}
+      <dt>{{ label }}</dt><dd>{{ value }}</dd>
+    {% endfor %}
+    <dt>Referencia / comentario</dt><dd class="mono">{{ reference }}</dd>
+  </dl>
+  <div class="total">
+    <span>Monto</span>
+    <span class="amount">{{ payment.amount|clp }}</span>
+  </div>
+</div>
+{% if simulated %}
+  <div class="alert warn">Modo simulación: confirma para cerrar la estadía.</div>
+  <form method="post" action="{{ url_for('payments.simulate', token=payment.public_token) }}" data-once class="btn-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn secondary" type="submit" name="action" value="reject">Cancelar</button>
+    <button class="btn success" type="submit" name="action" value="approve">Ya transferí</button>
+  </form>
+{% else %}
+  <div class="alert info">Tu pago quedará pendiente hasta que el operador verifique la transferencia.
+    Muestra el comprobante de tu banco en la salida.</div>
+  <a class="btn secondary" href="{{ url_for('payments.result', token=stay.public_token) }}">Ver estado del pago</a>
+{% endif %}
+{% endblock %}

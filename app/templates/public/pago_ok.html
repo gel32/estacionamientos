@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Pago confirmado · {{ stay.plate }}{% endblock %}
+{% block content %}
+<div class="card center">
+  {% if stay.status == 'PAID' %}
+    <div class="status-icon ok">✓</div>
+    <h1>Pago confirmado</h1>
+    <p class="muted">Puedes retirar tu vehículo. ¡Buen viaje!</p>
+  {% else %}
+    <div class="status-icon warn">!</div>
+    <h1>Estadía cerrada</h1>
+    <p class="muted">Esta estadía fue cerrada por el operador.</p>
+  {% endif %}
+  <span class="plate-badge">{{ stay.plate }}</span>
+  <dl class="kv" style="text-align:left">
+    <dt>Ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
+    <dt>Salida</dt><dd>{{ stay.checkout_at|local_dt }}</dd>
+    <dt>Minutos</dt><dd>{{ stay.minutes or '—' }}</dd>
+    <dt>Total pagado</dt><dd>{{ (payment.amount if payment else 0)|clp }}</dd>
+    {% if payment %}
+      <dt>Medio de pago</dt><dd>{{ payment.provider|capitalize }}</dd>
+      <dt>Confirmado</dt><dd>{{ payment.confirmed_at|local_dt }}</dd>
+    {% endif %}
+  </dl>
+</div>
+{% endblock %}

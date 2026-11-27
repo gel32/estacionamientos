@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Pago pendiente · {{ stay.plate }}{% endblock %}
+{% block content %}
+<div class="card center">
+  <div class="status-icon warn">…</div>
+  <h1>{{ 'Pago en verificación' if pending else 'Pago no completado' }}</h1>
+  <span class="plate-badge">{{ stay.plate }}</span>
+  <p class="muted" style="margin-top:1rem">
+    {% if pending %}Estamos esperando la confirmación del pago. Actualiza esta página en unos momentos.
+    {% else %}Tu estadía sigue abierta. Vuelve al resumen para pagar.{% endif %}
+  </p>
+</div>
+<div class="btn-row">
+  <a class="btn secondary" href="{{ url_for('payments.result', token=stay.public_token) }}">Actualizar</a>
+  <a class="btn" href="{{ url_for('public.checkout_summary', token=stay.public_token) }}">Volver al resumen</a>
+</div>
+{% endblock %}
