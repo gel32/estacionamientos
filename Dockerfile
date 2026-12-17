@@ -1,4 +1,4 @@
-# Imagen para Google Cloud Run
+# Imagen Docker de la aplicación (opcional: en desarrollo se usa `flask run`).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -20,6 +20,5 @@ USER appuser
 
 EXPOSE 8080
 
-# Cloud Run inyecta $PORT. 1 worker + hilos es lo recomendado para Cloud Run;
-# timeout 0 deja que Cloud Run controle el tiempo máximo de la petición.
-CMD exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 8 --timeout 0 --access-logfile - "app:create_app()"
+# Puerto configurable con $PORT (por defecto 8080). 1 worker + hilos basta para este volumen.
+CMD exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 8 --timeout 60 --access-logfile - "app:create_app()"

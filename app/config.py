@@ -1,4 +1,4 @@
-"""Configuración leída desde variables de entorno (.env en local, variables del servicio en Cloud Run)."""
+"""Configuración leída desde variables de entorno (archivo .env en local)."""
 import os
 
 

@@ -54,7 +54,7 @@ class Stay(db.Model):
 
     __table_args__ = (
         # Garantiza a nivel de BD una sola estadía abierta por patente (incluso con
-        # varias instancias de Cloud Run). Índice parcial/filtrado según el motor.
+        # peticiones simultáneas). Índice parcial/filtrado según el motor.
         Index(
             "uq_stays_open_plate",
             "plate",

@@ -5,6 +5,7 @@ from flask import (
     Blueprint, Response, abort, current_app, flash, redirect, render_template,
     request, session, url_for,
 )
+from sqlalchemy import true
 
 from ..extensions import db
 from ..models import Payment, PaymentStatus, Stay
@@ -98,7 +99,7 @@ def dashboard():
     revenue = sum(s.amount or 0 for s in closed if s.status == "PAID")
     pending_transfers = (
         Payment.query.filter_by(provider="transfer", status=PaymentStatus.PENDING)
-        .join(Stay).filter(Stay.is_open.is_(True)).all()
+        .join(Stay).filter(Stay.is_open == true()).all()  # "= 1": válido en SQL Server
     )
     urls = _qr_urls()
     return render_template(
@@ -107,6 +108,8 @@ def dashboard():
         closed=closed,
         revenue=revenue,
         pending_transfers=pending_transfers,
+        occupancy=parking.hourly_occupancy(7),
+        occupancy_periods=parking.OCCUPANCY_PERIODS,
         qr={k: {"url": urls[k], "img": qr_data_uri(urls[k]), "title": v[1]}
             for k, v in QR_TARGETS.items()},
     )
@@ -116,6 +119,12 @@ def dashboard():
 @login_required
 def api_active():
     return _active_payload()
+
+
+@bp.get("/api/ocupacion")
+@login_required
+def api_occupancy():
+    return parking.hourly_occupancy(request.args.get("dias", 7, type=int))
 
 
 @bp.get("/qr/<target>.<fmt>")

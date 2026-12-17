@@ -9,7 +9,7 @@
 | **Carrera** | Ingeniería en Informática |
 | **Institución** | Instituto Profesional IACC |
 | **Año** | 2026 |
-| **Tecnologías** | Python 3.12 · Flask · SQLAlchemy · Jinja2 · CSS responsivo · Docker · Google Cloud Run |
+| **Tecnologías** | Python 3.12 · Flask · SQLAlchemy · Jinja2 · CSS responsivo · SQL Server · Docker |
 
 ---
 
@@ -19,7 +19,7 @@ Este proyecto es una aplicación web para administrar estacionamientos de pago e
 
 El sistema registra la hora de entrada y de salida en el servidor, con la hora oficial de Chile (`America/Santiago`). Calcula el cobro según los minutos de permanencia, con una tarifa de **$30 CLP por minuto** que se puede cambiar. El conductor paga con **MercadoPago, Flow, Webpay (Transbank) o transferencia electrónica**. Un panel web permite al operador ver la ocupación y la recaudación en tiempo real.
 
-La solución está pensada para producción en **Google Cloud Run**. Se despliega automáticamente desde GitHub y usa una base de datos externa (PostgreSQL o SQL Server) para no perder información.
+Por ahora la aplicación funciona en un **entorno local**. Usa **SQL Server** en un contenedor Docker como base de datos persistente, y también funciona con SQLite (para pruebas) o PostgreSQL cambiando sólo la cadena de conexión.
 
 ## 2. Problema y objetivos
 
@@ -36,7 +36,7 @@ La solución está pensada para producción en **Google Cloud Run**. Se desplieg
 2. Calcular el cobro por minuto de forma exacta y transparente.
 3. Ofrecer varios medios de pago mediante una arquitectura de adaptadores que se pueda ampliar.
 4. Dar al operador un panel con ocupación y recaudación en tiempo real, y con los QR listos para imprimir.
-5. Dejar la solución lista para la nube (contenedor Docker en Cloud Run) con una base de datos persistente.
+5. Usar una base de datos persistente e intercambiable (SQL Server, PostgreSQL o SQLite) sin cambiar el código.
 
 ## 3. Funcionalidades
 
@@ -89,22 +89,22 @@ Así se puede agregar o reemplazar un proveedor sin tocar la lógica del negocio
 - **Estadías activas en tiempo real**, con minutos transcurridos y monto acumulado. Se actualizan cada 15 segundos sin recargar la página.
 - **Historial del día** (estadías pagadas y anuladas) y **total recaudado**.
 - Cobro manual en caja, anulación de estadías y confirmación de transferencias.
-- **Códigos QR** de ingreso y salida para descargar en PNG o SVG y una vista de **carteles imprimibles**. Apuntan a `BASE_URL`; si no está definida, se usa la dirección del servicio en Cloud Run.
+- **Códigos QR** de ingreso y salida para descargar en PNG o SVG y una vista de **carteles imprimibles**. Apuntan a `BASE_URL`; si no está definida, se usa la dirección desde la que se abre el panel.
 
 ## 4. Arquitectura
 
 ```
                 ┌──────────────┐   QR    ┌─────────────────────────────────────────┐
-  Conductor ───▶│   Celular    │────────▶│  Google Cloud Run (contenedor Docker)   │
-                └──────────────┘  HTTPS  │  gunicorn → Flask (create_app)          │
+  Conductor ───▶│   Celular    │────────▶│  Servidor local                         │
+                └──────────────┘  HTTP   │  Flask (create_app)                     │
                                          │   ├─ Blueprints: public · payments · admin
   Operador ────▶ Panel /admin ──────────▶│   ├─ Servicios: parking · pricing · qr  │
                                          │   └─ Adaptadores de pago                │
                                          └───────────────┬─────────────────────────┘
                                                          │ SQLAlchemy (DATABASE_URL)
                                      ┌───────────────────┴───────────────────┐
-                                     │ Cloud SQL PostgreSQL · SQL Server     │
-                                     │ (SQLite sólo en desarrollo local)     │
+                                     │ SQL Server (contenedor Docker local)  │
+                                     │ PostgreSQL · SQLite (pruebas)         │
                                      └───────────────────────────────────────┘
    Pasarelas: MercadoPago · Flow · Webpay ──webhooks──▶ /pagar/webhooks/<proveedor>
 ```
@@ -122,7 +122,6 @@ Así se puede agregar o reemplazar un proveedor sin tocar la lógica del negocio
 - La tarifa vigente queda guardada en cada estadía. Así, un cambio de tarifa no altera los cobros históricos.
 - Las URL públicas usan **tokens aleatorios** en vez de identificadores secuenciales.
 - Todos los formularios tienen protección **CSRF**.
-- `ProxyFix` hace que la app reconozca HTTPS detrás del balanceador de Cloud Run.
 
 ### Modelo de datos
 
@@ -165,6 +164,34 @@ flask --app wsgi run --debug
 | http://127.0.0.1:5000/checkout | Salida y pago |
 | http://127.0.0.1:5000/admin | Panel de operación (contraseña: `ADMIN_PASSWORD`) |
 
+### Base de datos (SQL Server en Docker)
+
+Sin `DATABASE_URL` la aplicación usa SQLite (`instance/estacionamientos.db`). Para usar SQL Server en macOS:
+
+```bash
+brew install colima docker
+colima start --vm-type vz --vz-rosetta --cpu 2 --memory 4
+docker run -d --name parkme-sqlserver --platform linux/amd64 --restart unless-stopped \
+  -e ACCEPT_EULA=Y -e 'MSSQL_SA_PASSWORD=<clave>' -p 1433:1433 \
+  -v parkme-mssql:/var/opt/mssql mcr.microsoft.com/mssql/server:2022-latest
+```
+
+Luego se crea la base `estacionamientos` (`CREATE DATABASE estacionamientos;`) y se define en `.env`:
+
+```
+DATABASE_URL=mssql+pymssql://sa:<clave>@localhost:1433/estacionamientos
+```
+
+Las tablas se crean solas al iniciar la aplicación. Después de reiniciar el equipo basta con `colima start`.
+
+### Abrir desde el celular
+
+```bash
+flask --app wsgi run --debug --host 0.0.0.0 --port 5050
+```
+
+Desde un celular en la misma red Wi-Fi: `http://<IP-del-computador>:5050`. En macOS el puerto 5000 lo ocupa el Receptor AirPlay, por eso se usa otro.
+
 ### Pruebas
 
 ```bash
@@ -178,28 +205,22 @@ Las pruebas cubren:
 - el pago rechazado y el pago por transferencia,
 - el acceso al panel, la generación de QR y el uso de `BASE_URL`.
 
-## 7. Despliegue en Google Cloud Run
+## 7. Configuración
 
-1. En la consola de Google Cloud, ir a **Cloud Run → Crear servicio → Implementar continuamente desde un repositorio**, conectar este repositorio de GitHub (rama `main`) y elegir el tipo de compilación **Dockerfile**.
-2. Definir las variables de entorno. Se recomienda guardar los secretos en Secret Manager.
+Toda la configuración se lee de variables de entorno, definidas en el archivo `.env` (ver `.env.example`).
 
-   | Variable | Descripción |
-   |---|---|
-   | `SECRET_KEY` | Clave para firmar las sesiones |
-   | `ADMIN_PASSWORD` | Contraseña del panel |
-   | `RATE_PER_MINUTE` | Tarifa en CLP por minuto (por defecto `30`) |
-   | `PAYMENT_MODE` | `simulated` o `live` |
-   | `DATABASE_URL` | Conexión a la base de datos (ver más abajo) |
-   | `BASE_URL` | Opcional: dominio público al que apuntan los QR |
-
-3. Configurar una base de datos **persistente**. SQLite dentro del contenedor se pierde cada vez que el contenedor se reinicia.
-   - PostgreSQL en Cloud SQL: `postgresql+psycopg://USUARIO:CLAVE@/BD?host=/cloudsql/PROYECTO:REGION:INSTANCIA`
-   - SQL Server: `mssql+pymssql://USUARIO:CLAVE@HOST:1433/BD`
-
-El contenedor ejecuta `gunicorn` en `0.0.0.0:$PORT` con un usuario sin privilegios. Cada `git push` a `main` genera y publica una nueva versión.
+| Variable | Descripción |
+|---|---|
+| `SECRET_KEY` | Clave para firmar las sesiones |
+| `ADMIN_PASSWORD` | Contraseña del panel |
+| `RATE_PER_MINUTE` | Tarifa en CLP por minuto (por defecto `30`) |
+| `PAYMENT_MODE` | `simulated` o `live` |
+| `DATABASE_URL` | Conexión a la base de datos; vacía = SQLite local |
+| `BASE_URL` | Opcional: dirección a la que apuntan los QR |
 
 ## 8. Trabajo futuro
 
+- Despliegue en un servidor o servicio en la nube, con HTTPS y una base de datos administrada.
 - Integración en producción con los SDK de MercadoPago, Flow y Transbank, incluida la validación de firmas en los webhooks.
 - Migraciones de esquema con Alembic (Flask-Migrate).
 - Límite de peticiones por usuario y auditoría de las acciones del operador.

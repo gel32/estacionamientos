@@ -2,13 +2,14 @@
 from datetime import timedelta
 
 from flask import current_app
+from sqlalchemy import false, or_
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Payment, PaymentStatus, Stay, StayStatus
 from ..utils.plate import validate_plate
 from ..utils.rut import validate_rut
-from ..utils.timeutil import local_day_bounds_utc, now_utc
+from ..utils.timeutil import local_day_bounds_utc, now_utc, to_local
 from .pricing import billable_minutes, compute_amount
 
 # Tiempo máximo entre la cotización del checkout y el inicio del pago.
@@ -133,10 +134,48 @@ def closed_stays_today() -> list[Stay]:
     start, end = local_day_bounds_utc()
     return (
         Stay.query.filter(
-            Stay.is_open.is_(False),
+            # "= 0" y no "IS 0": SQL Server no acepta IS con booleanos (BIT).
+            Stay.is_open == false(),
             Stay.checkout_at >= start,
             Stay.checkout_at < end,
         )
         .order_by(Stay.checkout_at.desc())
         .all()
     )
+
+
+OCCUPANCY_PERIODS = (1, 7, 30)  # días: hoy, última semana, último mes
+
+
+def hourly_occupancy(days: int = 7) -> dict:
+    """Vehículos estacionados en cada hora del día (hora de Chile) durante los últimos `days` días.
+
+    Una estadía suma 1 en cada bloque horario (p. ej. 14:00–15:00 de un día dado) en que
+    estuvo dentro, aunque sea un minuto. Los totales por hora se acumulan entre días, así
+    que el gráfico muestra en qué horas suele haber más vehículos. Incluye estadías aún
+    abiertas (hasta ahora) y anuladas (ocuparon el espacio igual).
+    """
+    if days not in OCCUPANCY_PERIODS:
+        days = 7
+    day_start, now_day_end = local_day_bounds_utc()
+    start = day_start - timedelta(days=days - 1)
+    now = now_utc()
+
+    stays = Stay.query.filter(
+        Stay.checkin_at < now_day_end,
+        or_(Stay.checkout_at.is_(None), Stay.checkout_at >= start),
+    ).all()
+
+    counts = [0] * 24
+    for stay in stays:
+        begin = max(stay.checkin_at, start)
+        finish = min(stay.checkout_at or now, now_day_end)
+        # Chile usa offsets de hora completa: truncar en UTC equivale a truncar en hora local.
+        slot = begin.replace(minute=0, second=0, microsecond=0)
+        while slot < finish:
+            counts[to_local(slot).hour] += 1
+            slot += timedelta(hours=1)
+
+    hours = [{"hour": h, "label": f"{h:02d}:00", "count": c} for h, c in enumerate(counts)]
+    peak = max(hours, key=lambda x: x["count"]) if any(counts) else None
+    return {"days": days, "hours": hours, "peak": peak, "stays": len(stays)}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Salida y pago · Estacionamiento{% endblock %}
+{% block title %}Salida y pago · ParkMe!{% endblock %}
+{% block body_class %}photo-bg photo-checkout{% endblock %}
 {% block content %}
 <div class="card">
   <h1>Pagar y salir</h1>
@@ -9,7 +10,7 @@
     <div class="field">
       <label for="plate">Placa patente</label>
       <input class="input plate" id="plate" name="plate" value="{{ plate }}" data-plate
-             placeholder="ABCD12" maxlength="10" autocomplete="off" autocapitalize="characters"
+             placeholder="Ej: ABCD12" maxlength="10" autocomplete="off" autocapitalize="characters"
              spellcheck="false" required autofocus>
       <span class="hint" id="plate-msg" style="color:var(--danger)" hidden>Formato de patente no válido.</span>
     </div>

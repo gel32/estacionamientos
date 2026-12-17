@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Panel · Estacionamiento{% endblock %}
+{% block title %}Panel · ParkMe!{% endblock %}
 {% block main_class %}wide{% endblock %}
+{% block body_class %}photo-bg photo-admin{% endblock %}
 {% block nav %}
   <a href="{{ url_for('admin.qr_print') }}">Imprimir QR</a>
   <form method="post" action="{{ url_for('admin.logout') }}" class="inline-form">
@@ -16,18 +17,44 @@
   <div class="stat"><div class="label">Cerradas hoy</div><div class="value">{{ closed|length }}</div></div>
 </div>
 
+{# Gráfico de ocupación por hora: datos iniciales en JSON, occupancy.js dibuja el SVG y cambia de período. #}
+<div class="card chart-card" id="occupancy" data-endpoint="{{ url_for('admin.api_occupancy') }}">
+  <div class="chart-head">
+    <div>
+      <h2>Ocupación por hora</h2>
+      <p class="muted small" id="occ-summary" aria-live="polite"></p>
+    </div>
+    <div class="segmented" role="group" aria-label="Período del gráfico">
+      {% for d in occupancy_periods %}
+        <button type="button" data-days="{{ d }}" aria-pressed="{{ 'true' if d == occupancy.days else 'false' }}">
+          {{ 'Hoy' if d == 1 else d ~ ' días' }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chart" id="occ-chart"></div>
+  <div class="chart-tooltip" id="occ-tooltip" role="status" hidden></div>
+  <details class="chart-table">
+    <summary>Ver datos en tabla</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Hora</th><th class="num">Vehículos</th></tr></thead>
+      <tbody id="occ-table"></tbody>
+    </table></div>
+  </details>
+  <script type="application/json" id="occ-data">{{ occupancy|tojson }}</script>
+</div>
+
 {% if pending_transfers %}
 <div class="card">
   <h2>Transferencias por verificar</h2>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Patente</th><th class="num">Monto</th><th>Iniciada</th><th></th></tr></thead>
     <tbody>
     {% for p in pending_transfers %}
       <tr>
         <td><span class="plate-badge sm">{{ p.stay.plate }}</span></td>
-        <td class="num">{{ p.amount|clp }}</td>
-        <td>{{ p.created_at|local_time }}</td>
-        <td>
+        <td class="num" data-label="Monto">{{ p.amount|clp }}</td>
+        <td data-label="Iniciada">{{ p.created_at|local_time }}</td>
+        <td class="actions">
           <form method="post" action="{{ url_for('admin.approve_payment', payment_id=p.id) }}" class="inline-form"
                 onsubmit="return confirm('¿Confirmar transferencia de {{ p.stay.plate }}?')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -44,11 +71,11 @@
 <div class="grid-2">
   <div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 1rem">
         <h2>Estadías activas</h2>
         <span class="small muted">Actualizado <span id="updated-at">{{ active.updated_at }}</span></span>
       </div>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Patente</th><th>RUT</th><th>Ingreso</th><th class="num">Min</th><th class="num">Monto</th><th>Estado</th><th></th></tr></thead>
         <tbody id="active-body"
                data-endpoint="{{ url_for('admin.api_active') }}"
@@ -56,12 +83,12 @@
         {% for s in active.stays %}
           <tr>
             <td><span class="plate-badge sm">{{ s.plate }}</span> <span class="muted small">{{ s.vehicle_type }}</span></td>
-            <td class="mono small">{{ s.rut }}</td>
-            <td>{{ s.checkin }}</td>
-            <td class="num">{{ s.minutes }}</td>
-            <td class="num"><strong>{{ s.amount_fmt }}</strong></td>
-            <td><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
-            <td>
+            <td class="mono small" data-label="RUT">{{ s.rut }}</td>
+            <td data-label="Ingreso">{{ s.checkin }}</td>
+            <td class="num" data-label="Minutos">{{ s.minutes }}</td>
+            <td class="num" data-label="Monto"><strong>{{ s.amount_fmt }}</strong></td>
+            <td data-label="Estado"><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
+            <td class="actions">
               <form method="post" action="{{ url_for('admin.close_stay', stay_id=s.id) }}" class="inline-form"
                     onsubmit="return confirm('¿Cobrar en caja {{ s.plate }}?')">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="paid">
@@ -83,19 +110,19 @@
 
     <div class="card">
       <h2>Historial de hoy</h2>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Patente</th><th>Ingreso</th><th>Salida</th><th class="num">Min</th><th class="num">Monto</th><th>Pago</th><th>Estado</th></tr></thead>
         <tbody>
         {% for s in closed %}
           {% set pay = s.approved_payment %}
           <tr>
             <td><span class="plate-badge sm">{{ s.plate }}</span></td>
-            <td>{{ s.checkin_at|local_time }}</td>
-            <td>{{ s.checkout_at|local_time }}</td>
-            <td class="num">{{ s.minutes or '—' }}</td>
-            <td class="num">{{ s.amount|clp if s.status == 'PAID' else '—' }}</td>
-            <td class="small">{{ pay.provider if pay else '—' }}</td>
-            <td><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
+            <td data-label="Ingreso">{{ s.checkin_at|local_time }}</td>
+            <td data-label="Salida">{{ s.checkout_at|local_time }}</td>
+            <td class="num" data-label="Minutos">{{ s.minutes or '—' }}</td>
+            <td class="num" data-label="Monto">{{ s.amount|clp if s.status == 'PAID' else '—' }}</td>
+            <td class="small" data-label="Pago">{{ pay.provider if pay else '—' }}</td>
+            <td data-label="Estado"><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
           </tr>
         {% else %}
           <tr><td colspan="7" class="empty">Aún no hay estadías cerradas hoy.</td></tr>
@@ -121,4 +148,5 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/occupancy.js') }}" defer></script>{% endblock %}

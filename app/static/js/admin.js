@@ -15,12 +15,12 @@
     const url = closeUrl.replace("/0/", "/" + s.id + "/");
     return `<tr>
       <td><span class="plate-badge sm">${esc(s.plate)}</span> <span class="muted small">${esc(s.vehicle_type)}</span></td>
-      <td class="mono small">${esc(s.rut)}</td>
-      <td>${esc(s.checkin)}</td>
-      <td class="num">${s.minutes}</td>
-      <td class="num"><strong>${esc(s.amount_fmt)}</strong></td>
-      <td><span class="tag ${esc(s.status)}">${esc(s.status_label)}</span></td>
-      <td>
+      <td class="mono small" data-label="RUT">${esc(s.rut)}</td>
+      <td data-label="Ingreso">${esc(s.checkin)}</td>
+      <td class="num" data-label="Minutos">${s.minutes}</td>
+      <td class="num" data-label="Monto"><strong>${esc(s.amount_fmt)}</strong></td>
+      <td data-label="Estado"><span class="tag ${esc(s.status)}">${esc(s.status_label)}</span></td>
+      <td class="actions">
         <form method="post" action="${url}" class="inline-form" onsubmit="return confirm('¿Cobrar en caja ${esc(s.plate)}?')">
           <input type="hidden" name="csrf_token" value="${esc(csrf)}"><input type="hidden" name="action" value="paid">
           <button class="btn sm success" type="submit">Cobrar</button>
