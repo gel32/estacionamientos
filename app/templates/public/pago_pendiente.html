@@ -5,7 +5,7 @@
 <div class="card center">
   <div class="status-icon warn">…</div>
   <h1>{{ 'Pago en verificación' if pending else 'Pago no completado' }}</h1>
-  <span class="plate-badge">{{ stay.plate }}</span>
+  {{ plate_html(stay.plate) }}
   <p class="muted" style="margin-top:1rem">
     {% if pending %}Estamos esperando la confirmación del pago. Actualiza esta página en unos momentos.
     {% else %}Tu estadía sigue abierta. Vuelve al resumen para pagar.{% endif %}

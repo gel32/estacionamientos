@@ -29,14 +29,19 @@ def captured_statements(app):
     event.remove(Session, "do_orm_execute", capture)
 
 
-def test_queries_compile_for_sql_server(client, captured_statements):
+def test_queries_compile_for_sql_server(app, client, captured_statements):
     dialect = mssql.dialect()
     # Flujo que ejercita listados públicos y del panel (activas, cerradas hoy, transferencias).
-    client.post("/checkin", data={"plate": "BBCD12", "rut": "11.111.111-1"})
-    client.post("/checkout", data={"plate": "BBCD12"})
+    app.config.update(IDENTITY_MODE="simulated", VEHICLE_LOOKUP_MODE="simulated")
+    r = client.post("/checkin", data={"plate": "BBCD12", "rut": "11.111.111-1"})
+    token = r.headers["Location"].rsplit("/", 1)[-1]
+    client.post(f"/verificacion/{token}", data={"consent": "1"})
+    client.post(f"/verificacion/simular/{token}", data={"action": "approve"})
+    client.post("/checkin", data={"plate": "AB1234", "rut": "11.111.111-1"})  # conductor ya verificado
+    client.post("/checkout", data={"plate": "BBCD12", "rut": "11.111.111-1"})
     client.post("/admin/login", data={"password": "secreto"})
     assert client.get("/admin").status_code == 200
-    assert client.get("/admin/api/activas").status_code == 200
+    assert client.get("/admin/api/activas").get_json()["count"] == 2
 
     assert captured_statements, "no se capturaron consultas"
     for stmt in captured_statements:

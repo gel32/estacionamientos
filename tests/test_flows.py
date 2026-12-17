@@ -30,7 +30,7 @@ def test_full_flow(client, app):
     stay.checkin_at -= timedelta(minutes=10, seconds=5)
     db.session.commit()
 
-    r = client.post("/checkout", data={"plate": "BBCD12"})
+    r = client.post("/checkout", data={"plate": "BBCD12", "rut": RUT})
     assert r.status_code == 302
     token = _token_from(r.headers["Location"])
     r = client.get(r.headers["Location"])
@@ -61,7 +61,7 @@ def test_full_flow(client, app):
 
 def test_rejected_payment_keeps_stay_open(client):
     client.post("/checkin", data={"plate": "AB1234", "rut": RUT})
-    r = client.post("/checkout", data={"plate": "AB1234"})
+    r = client.post("/checkout", data={"plate": "AB1234", "rut": RUT})
     token = _token_from(r.headers["Location"])
     r = client.post(f"/pagar/mercadopago/{token}")
     r = client.post(r.headers["Location"], data={"action": "reject"})
@@ -71,7 +71,7 @@ def test_rejected_payment_keeps_stay_open(client):
 
 def test_transfer_simulated(client):
     client.post("/checkin", data={"plate": "BBB12", "rut": RUT})
-    r = client.post("/checkout", data={"plate": "BBB12"})
+    r = client.post("/checkout", data={"plate": "BBB12", "rut": RUT})
     token = _token_from(r.headers["Location"])
     r = client.post(f"/pagar/transfer/{token}")
     assert r.status_code == 200 and "Ya transferí".encode() in r.data
@@ -83,7 +83,7 @@ def test_transfer_simulated(client):
 def test_validation_errors(client):
     assert client.post("/checkin", data={"plate": "XXX", "rut": RUT}).status_code == 422
     assert client.post("/checkin", data={"plate": "BBCD12", "rut": "12.345.678-9"}).status_code == 422
-    assert client.post("/checkout", data={"plate": "BBCD12"}).status_code == 404
+    assert client.post("/checkout", data={"plate": "BBCD12", "rut": RUT}).status_code == 404
 
 
 def test_admin_requires_login_and_shows_qr(client):

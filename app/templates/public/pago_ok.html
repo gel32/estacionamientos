@@ -12,7 +12,7 @@
     <h1>Estadía cerrada</h1>
     <p class="muted">Esta estadía fue cerrada por el operador.</p>
   {% endif %}
-  <span class="plate-badge">{{ stay.plate }}</span>
+  {{ plate_html(stay.plate) }}
   <dl class="kv" style="text-align:left">
     <dt>Ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
     <dt>Salida</dt><dd>{{ stay.checkout_at|local_dt }}</dd>

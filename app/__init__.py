@@ -21,12 +21,14 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     from . import models  # noqa: F401  (registra las tablas)
     from .blueprints.admin import bp as admin_bp
+    from .blueprints.identity import bp as identity_bp
     from .blueprints.payments import bp as payments_bp
     from .blueprints.public import bp as public_bp
 
     app.register_blueprint(public_bp)
     app.register_blueprint(payments_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(identity_bp)
 
     _register_template_helpers(app)
     _register_error_pages(app)
@@ -76,6 +78,9 @@ def _register_template_helpers(app: Flask) -> None:
     app.jinja_env.filters["local_time"] = lambda dt: fmt_local(dt, "%H:%M:%S")
     app.jinja_env.filters["rut"] = format_rut
     app.jinja_env.filters["mask_rut"] = mask_rut
+    app.jinja_env.filters["provider_label"] = _provider_label
+    from .utils.plate import plate_html
+    app.jinja_env.globals["plate_html"] = plate_html
 
     @app.context_processor
     def inject_globals():
@@ -83,6 +88,20 @@ def _register_template_helpers(app: Flask) -> None:
             "RATE_PER_MINUTE": app.config["RATE_PER_MINUTE"],
             "PAYMENT_MODE": app.config["PAYMENT_MODE"],
         }
+
+
+# Medios de pago registrados por el operador (no son pasarelas).
+_MANUAL_PROVIDERS = {"efectivo": "Efectivo", "manual": "Caja"}
+
+
+def _provider_label(name: str | None) -> str:
+    """Nombre legible de un medio de pago para mostrar en el panel."""
+    if not name:
+        return "—"
+    from .services.payments import get_provider
+
+    provider = get_provider(name)
+    return provider.label if provider else _MANUAL_PROVIDERS.get(name, name)
 
 
 def _register_cli(app: Flask) -> None:

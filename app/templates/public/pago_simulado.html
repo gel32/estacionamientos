@@ -6,7 +6,7 @@
 <div class="card center">
   <p class="muted">Pasarela</p>
   <h1>{{ provider.label }}</h1>
-  <span class="plate-badge">{{ stay.plate }}</span>
+  {{ plate_html(stay.plate) }}
   <div class="total">
     <span>Monto</span>
     <span class="amount">{{ payment.amount|clp }}</span>

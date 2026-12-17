@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Verificación simulada · ParkMe!{% endblock %}
+{% block body_class %}photo-bg photo-checkin{% endblock %}
+{% block content %}
+<div class="alert warn">Modo simulación: no se toman fotos ni se consulta el Registro Civil.</div>
+<div class="card center">
+  <p class="muted">Proveedor de verificación de identidad</p>
+  <h1>Verificación simulada</h1>
+  <p>RUT a verificar: <strong>{{ v.rut|mask_rut }}</strong></p>
+  <p class="muted small">En la integración real, en esta página el proveedor pide la foto de la cédula,
+    una selfie con prueba de vida y compara los datos con el Registro Civil.</p>
+</div>
+<form method="post" data-once class="btn-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn secondary" type="submit" name="action" value="reject">Rechazar</button>
+  <button class="btn success" type="submit" name="action" value="approve">Aprobar identidad</button>
+</form>
+{% include "public/_sin_verificar.html" %}
+{% endblock %}

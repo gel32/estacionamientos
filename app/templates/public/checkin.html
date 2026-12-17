@@ -16,9 +16,10 @@
       <span class="hint" id="plate-msg" style="color:var(--danger)" hidden>Formato de patente no válido.</span>
     </div>
     <div class="field">
-      <label for="rut">RUT del dueño</label>
+      <label for="rut">RUT del conductor</label>
       <input class="input" id="rut" name="rut" value="{{ form.rut }}" data-rut
              placeholder="Ej: 12.345.678-K" maxlength="12" autocomplete="off" inputmode="text" required>
+      <span class="hint">Lo pediremos de nuevo al salir.</span>
       <span class="hint" id="rut-msg" style="color:var(--danger)" hidden>RUT inválido (revise el dígito verificador).</span>
     </div>
     <button class="btn" type="submit">Registrar ingreso</button>

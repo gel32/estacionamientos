@@ -8,13 +8,16 @@ from flask import (
 from sqlalchemy import true
 
 from ..extensions import db
-from ..models import Payment, PaymentStatus, Stay
-from ..services import parking
+from ..models import Payment, PaymentStatus, Stay, StayStatus
+from ..services import parking, verification
+from ..services.payments import all_providers
 from ..services.qr import build_qr, qr_data_uri
 from ..utils.money import format_clp
+from ..utils.plate import plate_html
 from ..utils.rut import format_rut
 from ..utils.timeutil import fmt_local, now_utc
 from ..utils.urls import public_url
+from .. import _provider_label as format_provider
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -62,17 +65,42 @@ def _qr_urls() -> dict:
     return {key: public_url(endpoint) for key, (endpoint, _, _) in QR_TARGETS.items()}
 
 
+def _flags(stay, verified: set[str]) -> list[dict]:
+    """Indicadores de seguridad junto a la patente: identidad y consulta del vehículo."""
+    flags = []
+    if stay.owner_rut in verified:
+        flags.append({"level": "ok", "label": "✓ Identidad"})
+    elif verification.identity_mode() != "off":
+        # Entró sin verificar (demora del proveedor) o antes de activar la verificación.
+        flags.append({"level": "warn", "label": "Sin verificar"})
+    check = stay.vehicle_check
+    if check:
+        if check.alert:
+            flags.append({"level": "danger", "label": f"⚠ {check.alert_label}"})
+        if not check.found:
+            flags.append({"level": "warn", "label": "Patente no registrada"})
+        if check.owner_matches is False:
+            flags.append({"level": "warn", "label": "Dueño distinto"})
+    return flags
+
+
 def _active_payload() -> dict:
     stays = parking.open_stays()
+    verified = verification.verified_ruts([s.owner_rut for s in stays])
     rows = []
     total = 0
+    alerts = []
     for s in stays:
+        check = s.vehicle_check
+        if check and check.alert:
+            alerts.append(f"{s.plate}: {check.alert_label}")
         minutes = parking.live_minutes(s)
         amount = parking.live_amount(s)
         total += amount
         rows.append({
             "id": s.id,
             "plate": s.plate,
+            "plate_html": str(plate_html(s.plate, "sm")),  # mismo dibujo que en el servidor
             "vehicle_type": s.vehicle_type,
             "rut": format_rut(s.owner_rut),
             "checkin": fmt_local(s.checkin_at, "%H:%M:%S"),
@@ -81,12 +109,15 @@ def _active_payload() -> dict:
             "amount_fmt": format_clp(amount),
             "status": s.status,
             "status_label": s.status_label,
+            "vehicle": check.description if check and check.description else "",
+            "flags": _flags(s, verified),
         })
     return {
         "count": len(rows),
         "accrued": total,
         "accrued_fmt": format_clp(total),
         "stays": rows,
+        "alerts": alerts,
         "updated_at": fmt_local(now_utc(),"%H:%M:%S"),
     }
 
@@ -150,6 +181,58 @@ def qr_print():
     return render_template("admin/qr_print.html", posters=posters)
 
 
+@bp.post("/estadias/<int:stay_id>/cobro")
+@login_required
+def start_charge(stay_id):
+    """Botón Cobrar del panel: congela la hora de salida y el monto, y abre la pantalla de cobro."""
+    stay = db.get_or_404(Stay, stay_id)
+    if not stay.is_open:
+        flash(f"La estadía {stay.plate} ya está cerrada.", "info")
+        return redirect(url_for("admin.dashboard"))
+    parking.quote_checkout(stay)
+    return redirect(url_for("admin.charge", stay_id=stay.id))
+
+
+@bp.get("/estadias/<int:stay_id>/cobro")
+@login_required
+def charge(stay_id):
+    """Resumen de la estadía con las formas de cobro: pago web del cliente o efectivo al operador."""
+    stay = db.get_or_404(Stay, stay_id)
+    if not stay.is_open:
+        pay = stay.approved_payment
+        flash(f"Estadía {stay.plate} cerrada"
+              + (f": pagada con {format_provider(pay.provider)}." if pay else "."), "success")
+        return redirect(url_for("admin.dashboard"))
+    if stay.status != StayStatus.PENDING_PAYMENT or not parking.quote_is_fresh(stay):
+        parking.quote_checkout(stay)
+        flash("El monto fue recalculado con la hora actual.", "info")
+    pay_url = public_url("public.checkout_summary", token=stay.public_token)
+    return render_template(
+        "admin/cobro.html",
+        stay=stay,
+        providers=all_providers(),
+        pay_url=pay_url,
+        pay_qr=qr_data_uri(pay_url, scale=6),
+        identity_verified=verification.driver_is_verified(stay.owner_rut),
+        flags=_flags(stay, verification.verified_ruts([stay.owner_rut])),
+    )
+
+
+@bp.get("/api/estadias/<int:stay_id>")
+@login_required
+def api_stay(stay_id):
+    """Estado de una estadía: la pantalla de cobro lo consulta para detectar el pago web."""
+    stay = db.get_or_404(Stay, stay_id)
+    pay = stay.approved_payment
+    return {
+        "open": stay.is_open,
+        "status": stay.status,
+        "status_label": stay.status_label,
+        "provider": format_provider(pay.provider) if pay else None,
+        "amount_fmt": format_clp(stay.amount or 0),
+    }
+
+
 @bp.post("/estadias/<int:stay_id>/cerrar")
 @login_required
 def close_stay(stay_id):
@@ -157,8 +240,14 @@ def close_stay(stay_id):
     action = request.form.get("action")
     if action not in ("paid", "cancel"):
         abort(400)
+    if not stay.is_open:
+        flash(f"La estadía {stay.plate} ya estaba cerrada.", "info")
+        return redirect(url_for("admin.dashboard"))
     parking.admin_close(stay, mark_paid=action == "paid")
-    flash(f"Estadía {stay.plate} {'cobrada en caja' if action == 'paid' else 'anulada'}.", "success")
+    if action == "paid":
+        flash(f"Estadía {stay.plate} cobrada en efectivo: {format_clp(stay.amount)}.", "success")
+    else:
+        flash(f"Estadía {stay.plate} anulada.", "success")
     return redirect(url_for("admin.dashboard"))
 
 

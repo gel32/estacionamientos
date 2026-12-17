@@ -3,7 +3,7 @@
 {% block body_class %}photo-bg photo-checkout{% endblock %}
 {% block content %}
 <div class="card">
-  <div style="text-align:center"><span class="plate-badge">{{ stay.plate }}</span></div>
+  <div style="text-align:center">{{ plate_html(stay.plate) }}</div>
   <dl class="kv">
     <dt>Hora de ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
     <dt>Hora de salida</dt><dd>{{ stay.checkout_at|local_dt }}</dd>

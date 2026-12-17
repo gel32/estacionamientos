@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Cobro {{ stay.plate }} · ParkMe!{% endblock %}
+{% block body_class %}photo-bg photo-admin{% endblock %}
+{% block nav %}
+  <a href="{{ url_for('admin.dashboard') }}">← Volver al panel</a>
+{% endblock %}
+{% block content %}
+<div id="charge" data-status-url="{{ url_for('admin.api_stay', stay_id=stay.id) }}"
+     data-done-url="{{ url_for('admin.charge', stay_id=stay.id) }}">
+
+<div class="card">
+  <h1>Cobro de estadía</h1>
+  <div style="text-align:center">
+    {{ plate_html(stay.plate) }}
+    {% if stay.vehicle_check and stay.vehicle_check.description %}
+      <p class="muted" style="margin:.4rem 0 0">{{ stay.vehicle_check.description }}</p>
+    {% endif %}
+    {% if flags %}<div class="flags" style="justify-content:center">
+      {% for f in flags %}<span class="tag {{ f.level }}">{{ f.label }}</span>{% endfor %}
+    </div>{% endif %}
+  </div>
+  <dl class="kv">
+    <dt>RUT del conductor</dt><dd class="mono">{{ stay.owner_rut|rut }}</dd>
+    <dt>Hora de ingreso</dt><dd>{{ stay.checkin_at|local_dt }}</dd>
+    <dt>Hora de salida</dt><dd>{{ stay.checkout_at|local_dt }}</dd>
+    <dt>Minutos totales</dt><dd>{{ stay.minutes }} min</dd>
+    <dt>Tarifa</dt><dd>{{ stay.rate_per_minute|clp }} / min</dd>
+    <dt>Cálculo</dt><dd class="muted">{{ stay.minutes }} × {{ stay.rate_per_minute|clp }}</dd>
+  </dl>
+  <div class="total">
+    <span>Total a cobrar</span>
+    <span class="amount">{{ stay.amount|clp }}</span>
+  </div>
+  <p class="small muted" style="margin-top:.5rem">El monto se mantiene por 15 minutos; después se recalcula con la hora actual.</p>
+</div>
+
+<div class="alert success" id="charge-done" role="status" hidden></div>
+
+<div class="card">
+  <h2>Pago en efectivo</h2>
+  <p class="muted">El cliente paga <strong>{{ stay.amount|clp }}</strong> al operador.</p>
+  <form method="post" action="{{ url_for('admin.close_stay', stay_id=stay.id) }}" data-once
+        onsubmit="return confirm('¿Confirmas que recibiste {{ stay.amount|clp }} en efectivo por {{ stay.plate }}?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="paid">
+    <button class="btn success" type="submit">Recibí {{ stay.amount|clp }} en efectivo</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Pago web</h2>
+  <div style="text-align:center">
+    <p class="muted">El cliente escanea este código y paga desde su celular.</p>
+    <img class="pay-qr" src="{{ pay_qr }}" alt="Código QR para pagar la estadía {{ stay.plate }}">
+    <p class="small muted" aria-live="polite" id="charge-waiting">Esperando el pago… esta pantalla se actualiza sola.</p>
+  </div>
+  <p class="muted" style="margin-top:1rem">O paga en este equipo:</p>
+  <div class="pay-options">
+    {% for p in providers %}
+    <form method="post" action="{{ url_for('payments.start', provider_name=p.name, token=stay.public_token) }}" data-once>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="pay-option" type="submit">
+        <span><strong>{{ p.label }}</strong><small>{{ p.description }}</small></span>
+        <span aria-hidden="true">›</span>
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+<a class="btn secondary" href="{{ url_for('admin.dashboard') }}">Volver al panel sin cobrar</a>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/cobro.js') }}" defer></script>{% endblock %}

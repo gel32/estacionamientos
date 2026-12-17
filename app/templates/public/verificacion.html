@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Verificar identidad · ParkMe!{% endblock %}
+{% block body_class %}photo-bg photo-checkin{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Verifica tu identidad</h1>
+  <p class="muted">Es la primera vez que ingresas con el RUT <strong>{{ v.rut|mask_rut }}</strong>.
+    Por seguridad, lo verificamos una sola vez.</p>
+  {{ plate_html(v.plate) }}
+
+  <ol class="steps">
+    <li><strong>Foto de tu cédula de identidad</strong>, por ambos lados.</li>
+    <li><strong>Una foto de tu cara</strong> (selfie) para comparar con la cédula.</li>
+    <li>Listo: tu ingreso se registra automáticamente.</li>
+  </ol>
+
+  <div class="alert info">
+    La verificación la realiza <strong>{{ provider.label if provider else 'un proveedor externo' }}</strong>, en su propia página.
+    ParkMe! <strong>no recibe ni guarda</strong> las fotos de tu cédula ni de tu cara: sólo el resultado
+    (verificado o no) y tu RUT.
+  </div>
+
+  <form method="post" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="check">
+      <input type="checkbox" name="consent" value="1" required>
+      <span>Acepto que {{ provider.label if provider else 'el proveedor' }} verifique mi identidad
+        con mi cédula y una foto de mi cara, sólo para registrar este ingreso.</span>
+    </label>
+    <button class="btn" type="submit">Verificar mi identidad</button>
+  </form>
+</div>
+{% include "public/_sin_verificar.html" %}
+<a class="btn secondary" href="{{ url_for('public.checkin') }}">Cancelar</a>
+{% endblock %}

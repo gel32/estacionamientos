@@ -38,6 +38,23 @@ def load_config() -> dict:
         "WEBPAY_COMMERCE_CODE": _env("WEBPAY_COMMERCE_CODE"),
         "WEBPAY_API_KEY": _env("WEBPAY_API_KEY"),
 
+        # Verificación de identidad del conductor: off | simulated | live
+        "IDENTITY_MODE": _env("IDENTITY_MODE", "off"),
+        "IDENTITY_PROVIDER": _env("IDENTITY_PROVIDER", "externo"),   # adaptador usado en modo live
+        "IDENTITY_TTL_DAYS": int(_env("IDENTITY_TTL_DAYS", "365")),  # vigencia de una verificación
+        # Si la verificación demora más que esto, el conductor puede entrar sin verificar
+        # (queda marcado en el panel). 0 = nunca: la verificación es obligatoria.
+        "IDENTITY_SKIP_AFTER_SECONDS": int(_env("IDENTITY_SKIP_AFTER_SECONDS", "180")),
+        "IDENTITY_API_URL": _env("IDENTITY_API_URL"),
+        "IDENTITY_API_KEY": _env("IDENTITY_API_KEY"),
+        "IDENTITY_WEBHOOK_SECRET": _env("IDENTITY_WEBHOOK_SECRET"),
+
+        # Consulta de patentes en el registro de vehículos: off | simulated | live
+        "VEHICLE_LOOKUP_MODE": _env("VEHICLE_LOOKUP_MODE", "off"),
+        "VEHICLE_PROVIDER": _env("VEHICLE_PROVIDER", "externo"),
+        "VEHICLE_API_URL": _env("VEHICLE_API_URL"),
+        "VEHICLE_API_KEY": _env("VEHICLE_API_KEY"),
+
         # Datos para transferencia electrónica
         "TRANSFER_BANK": _env("TRANSFER_BANK", "Banco Ejemplo"),
         "TRANSFER_ACCOUNT_TYPE": _env("TRANSFER_ACCOUNT_TYPE", "Cuenta Corriente"),

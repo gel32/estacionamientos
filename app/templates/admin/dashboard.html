@@ -43,6 +43,11 @@
   <script type="application/json" id="occ-data">{{ occupancy|tojson }}</script>
 </div>
 
+<div class="alert error" id="vehicle-alerts" role="alert" {% if not active.alerts %}hidden{% endif %}>
+  <strong>Atención, vehículo con alerta dentro del recinto:</strong>
+  <span id="vehicle-alerts-list">{{ active.alerts|join(' · ') }}</span>
+</div>
+
 {% if pending_transfers %}
 <div class="card">
   <h2>Transferencias por verificar</h2>
@@ -51,7 +56,7 @@
     <tbody>
     {% for p in pending_transfers %}
       <tr>
-        <td><span class="plate-badge sm">{{ p.stay.plate }}</span></td>
+        <td>{{ plate_html(p.stay.plate, 'sm') }}</td>
         <td class="num" data-label="Monto">{{ p.amount|clp }}</td>
         <td data-label="Iniciada">{{ p.created_at|local_time }}</td>
         <td class="actions">
@@ -79,19 +84,20 @@
         <thead><tr><th>Patente</th><th>RUT</th><th>Ingreso</th><th class="num">Min</th><th class="num">Monto</th><th>Estado</th><th></th></tr></thead>
         <tbody id="active-body"
                data-endpoint="{{ url_for('admin.api_active') }}"
-               data-close-url="{{ url_for('admin.close_stay', stay_id=0) }}">
+               data-close-url="{{ url_for('admin.close_stay', stay_id=0) }}"
+               data-charge-url="{{ url_for('admin.start_charge', stay_id=0) }}">
         {% for s in active.stays %}
           <tr>
-            <td><span class="plate-badge sm">{{ s.plate }}</span> <span class="muted small">{{ s.vehicle_type }}</span></td>
+            <td class="plate-cell">{{ plate_html(s.plate, 'sm') }} <span class="vehicle-desc muted small">{{ s.vehicle or s.vehicle_type }}</span>
+              {% if s.flags %}<div class="flags">{% for f in s.flags %}<span class="tag {{ f.level }}">{{ f.label }}</span>{% endfor %}</div>{% endif %}</td>
             <td class="mono small" data-label="RUT">{{ s.rut }}</td>
             <td data-label="Ingreso">{{ s.checkin }}</td>
             <td class="num" data-label="Minutos">{{ s.minutes }}</td>
             <td class="num" data-label="Monto"><strong>{{ s.amount_fmt }}</strong></td>
             <td data-label="Estado"><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
             <td class="actions">
-              <form method="post" action="{{ url_for('admin.close_stay', stay_id=s.id) }}" class="inline-form"
-                    onsubmit="return confirm('¿Cobrar en caja {{ s.plate }}?')">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="paid">
+              <form method="post" action="{{ url_for('admin.start_charge', stay_id=s.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn sm success" type="submit">Cobrar</button>
               </form>
               <form method="post" action="{{ url_for('admin.close_stay', stay_id=s.id) }}" class="inline-form"
@@ -116,12 +122,12 @@
         {% for s in closed %}
           {% set pay = s.approved_payment %}
           <tr>
-            <td><span class="plate-badge sm">{{ s.plate }}</span></td>
+            <td>{{ plate_html(s.plate, 'sm') }}</td>
             <td data-label="Ingreso">{{ s.checkin_at|local_time }}</td>
             <td data-label="Salida">{{ s.checkout_at|local_time }}</td>
             <td class="num" data-label="Minutos">{{ s.minutes or '—' }}</td>
             <td class="num" data-label="Monto">{{ s.amount|clp if s.status == 'PAID' else '—' }}</td>
-            <td class="small" data-label="Pago">{{ pay.provider if pay else '—' }}</td>
+            <td class="small" data-label="Pago">{{ pay.provider|provider_label if pay else '—' }}</td>
             <td data-label="Estado"><span class="tag {{ s.status }}">{{ s.status_label }}</span></td>
           </tr>
         {% else %}
@@ -132,7 +138,7 @@
     </div>
   </div>
 
-  <div>
+  <div class="qr-grid">
     {% for key, q in qr.items() %}
     <div class="card qr-card">
       <h2>QR {{ q.title }}</h2>
@@ -144,7 +150,7 @@
       </div>
     </div>
     {% endfor %}
-    <a class="btn" href="{{ url_for('admin.qr_print') }}">Imprimir carteles QR</a>
+    <a class="btn qr-print" href="{{ url_for('admin.qr_print') }}">Imprimir carteles QR</a>
   </div>
 </div>
 {% endblock %}

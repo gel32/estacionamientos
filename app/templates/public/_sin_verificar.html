@@ -1,0 +1,17 @@
+{# Opción de entrar sin verificar si la verificación demora (IDENTITY_SKIP_AFTER_SECONDS). #}
+{% if skip_in is not none %}
+<div class="card skip-box" data-skip-in="{{ skip_in }}">
+  <p class="muted small" data-skip-wait {% if skip_in == 0 %}hidden{% endif %}>
+    ¿Está demorando? En <strong data-skip-countdown>{{ (skip_in // 60) }}:{{ '%02d' % (skip_in % 60) }}</strong>
+    podrás entrar sin terminar la verificación.
+  </p>
+  <form method="post" action="{{ url_for('identity.skip', token=v.public_token) }}" data-once data-skip-form
+        {% if skip_in > 0 %}hidden{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="small">¿La verificación está demorando? Puedes entrar igual. Tu ingreso quedará como
+      <strong>«sin verificar»</strong> y te lo pediremos de nuevo en tu próxima visita.</p>
+    <button class="btn secondary" type="submit">Continuar sin verificar</button>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='js/verification.js') }}" defer></script>
+{% endif %}

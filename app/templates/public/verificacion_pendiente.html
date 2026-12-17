@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Verificando identidad · ParkMe!{% endblock %}
+{% block body_class %}photo-bg photo-checkin{% endblock %}
+{% block content %}
+<div class="card center">
+  <div class="status-icon warn">…</div>
+  <h1>Estamos confirmando tu identidad</h1>
+  {{ plate_html(v.plate) }}
+  <p class="muted" style="margin-top:1rem">Esto toma unos segundos. La página se actualiza sola.</p>
+</div>
+<a class="btn secondary" href="{{ url_for('identity.status', token=v.public_token) }}">Actualizar</a>
+{% include "public/_sin_verificar.html" %}
+{% endblock %}
+{% block scripts %}<script>setTimeout(function () { window.location.reload(); }, 5000);</script>{% endblock %}

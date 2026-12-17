@@ -28,7 +28,17 @@ def find_open_stay(plate: str) -> Stay | None:
     )
 
 
-def check_in(plate_raw: str, rut_raw: str) -> Stay:
+def find_open_stay_for(plate: str, rut: str) -> Stay | None:
+    """Estadía abierta de la patente sólo si el RUT coincide con el del ingreso.
+
+    Así, conocer una patente no basta para cotizar o pagar la salida de otro vehículo.
+    """
+    stay = find_open_stay(plate)
+    return stay if stay and stay.owner_rut == rut else None
+
+
+def validate_entry(plate_raw: str, rut_raw: str) -> tuple[str, str, str]:
+    """Valida patente y RUT de un ingreso. Retorna (patente, tipo_vehiculo, rut) normalizados."""
     ok_plate, vtype, plate = validate_plate(plate_raw)
     if not ok_plate:
         raise ParkingError("La patente ingresada no tiene un formato chileno válido.")
@@ -37,6 +47,11 @@ def check_in(plate_raw: str, rut_raw: str) -> Stay:
         raise ParkingError("El RUT ingresado no es válido (revise el dígito verificador).")
     if find_open_stay(plate):
         raise ParkingError(f"La patente {plate} ya tiene una estadía activa abierta.")
+    return plate, vtype, rut
+
+
+def check_in(plate_raw: str, rut_raw: str) -> Stay:
+    plate, vtype, rut = validate_entry(plate_raw, rut_raw)
 
     stay = Stay(
         plate=plate,
@@ -108,14 +123,14 @@ def reject_payment(payment: Payment, raw: str | None = None) -> None:
         db.session.commit()
 
 
-def admin_close(stay: Stay, mark_paid: bool) -> Stay:
-    """Cierre manual desde el panel: cobrado en caja (pago 'manual') o anulado."""
+def admin_close(stay: Stay, mark_paid: bool, provider: str = "efectivo") -> Stay:
+    """Cierre manual desde el panel: cobrado por el operador (efectivo) o anulado."""
     if not stay.is_open:
         return stay
     if mark_paid:
         if stay.status != StayStatus.PENDING_PAYMENT or not quote_is_fresh(stay):
             quote_checkout(stay)
-        payment = Payment(stay=stay, provider="manual", amount=stay.amount)
+        payment = Payment(stay=stay, provider=provider, amount=stay.amount)
         db.session.add(payment)
         return approve_payment(payment)
     stay.status = StayStatus.CANCELLED

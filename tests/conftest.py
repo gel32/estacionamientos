@@ -15,6 +15,9 @@ def app():
         "PAYMENT_MODE": "simulated",
         "RATE_PER_MINUTE": 30,
         "BASE_URL": "",
+        # Independiente del .env local: cada test activa la verificación si la necesita.
+        "IDENTITY_MODE": "off",
+        "VEHICLE_LOOKUP_MODE": "off",
     })
     with app.app_context():
         db.create_all()
